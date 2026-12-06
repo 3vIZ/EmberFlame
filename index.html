@@ -130,13 +130,32 @@ html.v4k body>*:not(#f4k){display:none!important}
 window.__launch4k=function(){
  const bin=atob(document.getElementById('g4k').textContent.trim()),a=new Uint8Array(bin.length);
  for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
- const url=URL.createObjectURL(new Blob([a],{type:'text/html;charset=utf-8'}));
+ let html=new TextDecoder('utf-8').decode(a);
+ /* storage bridge: the game inside the frame reads/writes the parent's localStorage via messages,
+    so saves, birthday and progress persist even if the frame has no storage of its own */
+ const snap={};
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);snap[k]=localStorage.getItem(k)}}catch(e){}
+ const shim='<script>(function(){var d='+JSON.stringify(snap).replace(/</g,'\\u003c')+';'
+  +'var S={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},'
+  +'setItem:function(k,v){k=String(k);v=String(v);d[k]=v;parent.postMessage({ef:1,op:"set",k:k,v:v},"*")},'
+  +'removeItem:function(k){k=String(k);delete d[k];parent.postMessage({ef:1,op:"del",k:k},"*")},'
+  +'clear:function(){d={};parent.postMessage({ef:1,op:"clear"},"*")},'
+  +'key:function(i){return Object.keys(d)[i]||null}};'
+  +'Object.defineProperty(S,"length",{get:function(){return Object.keys(d).length}});'
+  +'try{Object.defineProperty(window,"localStorage",{configurable:true,get:function(){return S}})}catch(e){}})();<\/script>';
+ html=html.replace('<head>','<head>'+shim);
+ const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
  window.requestAnimationFrame=()=>0;
  document.querySelectorAll('video,audio').forEach(m=>{try{m.pause()}catch(e){}});
  document.documentElement.classList.add('v4k');
  const f=document.createElement('iframe');f.id='f4k';
  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#0e0b14';
- f.setAttribute('allow','autoplay; fullscreen');f.src=url;document.body.appendChild(f);
+ f.setAttribute('allow','autoplay; fullscreen');
+ if(!window.__ml){window.__ml=1;addEventListener('message',function(e){
+  var m=e.data;if(!m||m.ef!==1)return;
+  try{if(m.op==='set')localStorage.setItem(m.k,m.v);else if(m.op==='del')localStorage.removeItem(m.k);else if(m.op==='clear'){localStorage.clear();localStorage.setItem('emberflame_version','4K')}}catch(x){}
+ })}
+ f.src=url;document.body.appendChild(f);
  document.title='EmberFlame 4K';
 };
 try{if(localStorage.getItem('emberflame_version')==='4K'){window.__launch4k();window.__4k=1;addEventListener('error',e=>{e.preventDefault()})}}
